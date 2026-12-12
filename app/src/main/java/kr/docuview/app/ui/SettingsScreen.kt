@@ -342,7 +342,7 @@ fun SettingsScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Image(
-                                painter = painterResource(id = R.mipmap.ic_launcher),
+                                painter = painterResource(id = R.drawable.ic_app_logo),
                                 contentDescription = "앱 아이콘",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,

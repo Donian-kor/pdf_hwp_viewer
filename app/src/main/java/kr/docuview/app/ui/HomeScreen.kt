@@ -1,4 +1,4 @@
-﻿package kr.docuview.app.ui
+package kr.docuview.app.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -80,7 +80,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Image(
-                            painter = painterResource(id = R.mipmap.ic_launcher),
+                            painter = painterResource(id = R.drawable.ic_app_logo),
                             contentDescription = "앱 아이콘",
                             modifier = Modifier
                                 .size(44.dp)
