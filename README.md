@@ -4,7 +4,7 @@ Android용 PDF / HWP / HWPX 통합 문서 뷰어입니다. 특히 스마트폰 �
 
 ## 최신 버전
 
-**1.5.0** (`versionCode = 6`)
+**1.6.0** (`versionCode = 7`)
 
 ---
 
@@ -69,12 +69,14 @@ Android용 PDF / HWP / HWPX 통합 문서 뷰어입니다. 특히 스마트폰 �
 | **UI** | Jetpack Compose, Material 3 |
 | **최소 SDK** | 28 (Android 9) |
 | **타겟 SDK** | 36 |
-| **컴파일 SDK** | 37 |
+| **컴파일 SDK** | 37.1 (minor API level 1) |
 | **DB** | Room 2.8.5 |
 | **PDF** | Android `PdfRenderer` |
 | **HWP/HWPX** | `@rhwp/core` 0.8.7 (MIT) + WebAssembly + WebView |
-| **빌드 도구** | JDK 17, Android Gradle Plugin 8.13.2, Gradle 8.13 |
+| **빌드 도구** | JDK 17, Android Gradle Plugin 9.5.3, Gradle 9.6.0 |
 | **웹 빌드** | Node.js 20.19+ 또는 22.12+, npm, Vite 7 |
+| **Compose BOM** | 2026.12.00 |
+| **릴리즈 빌드** | R8 난독화(minify) 및 리소스 축소(shrinkResources) 활성화 |
 
 ---
 
@@ -172,6 +174,7 @@ pdf_hwp_viewer/
 
 # 빌드 검증
 ./gradlew.bat assembleDebug
+./gradlew.bat assembleRelease
 ```
 
 ---
@@ -187,6 +190,16 @@ pdf_hwp_viewer/
 ---
 
 ## 변경 이력
+
+### v1.6.0 (versionCode 7)
+- 북마크 추가/목록/이동/삭제 UI 연결
+- 주석 되돌리기, HWP 공유 페이지 전달, 같은 URI 재열기 등 버그 수정
+- HWP 스크롤 페이지 고정 현상 수정 및 렌더링 안정화
+- 단위 테스트 15개 추가
+- 릴리즈 R8 난독화 및 리소스 축소 활성화
+- Compose BOM 2026.12.00 및 compileSdk 37.1 업데이트
+- 화면 상태 보존(rememberSaveable), 버튼 터치 영역 48dp 확대
+- 폴더·파일명을 몰라도 문서를 자동 검색하는 핵심 가치를 README와 개인정보처리방침에 명시
 
 ### v1.5.0 (versionCode 6)
 - "전체화면 보기" 설정 추가: 켜면 문서만 화면 전체에 표시
