@@ -111,6 +111,12 @@ gradle.taskGraph.whenReady {
     }
 }
 
+// Room 스키마 JSON을 app/schemas/에 내보낸다. DB 버전을 올릴 때 마이그레이션
+// 검증(MigrationTestHelper)의 기준이 되며, 과거 스키마가 사라지는 것을 막는다.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
