@@ -244,7 +244,7 @@
       <h2><span class="no">1.</span>적용 범위와 핵심 원칙</h2>
       <ul>
         <li><strong>대상:</strong> DocuView Android 앱 v1.1.0 (<code>kr.docuview.app</code>). Google Play를 통해 배포되는 이 앱 자체에 한정됩니다.</li>
-        <li><strong>기능:</strong> PDF·HWP·HWPX 문서 열람, 최근 문서 목록, 페이지 이동·북마크, 문서 찾기, 파일 열기·삭제, <strong>문서 위 주석 작성(자유 그리기·형광펜, 5색) 및 주석이 포함된 페이지 이미지 공유</strong>입니다. 문서 원본 편집이나 서버 업로드는 제공하지 않습니다.</li>
+        <li><strong>기능:</strong> PDF·HWP·HWPX 문서 열람, 최근 문서 목록, 페이지 이동·북마크, 문서 찾기, 파일 열기·삭제, <strong>문서 위 주석 작성(자유 그리기·형광펜, 5색) 및 주석이 포함된 페이지 이미지 공유</strong>입니다. 특히 폴더 위치나 파일명을 몰라도 자동으로 문서를 찾아 보여 주는 기능이 핵심입니다. 문서 원본 편집이나 서버 업로드는 제공하지 않습니다.</li>
         <li><strong>오프라인 원칙:</strong> 앱은 <strong>인터넷(INTERNET) 권한을 선언하지 않습니다.</strong> 개발자 서버로 데이터를 보내지 않으며, 외부 API를 호출하지 않습니다.</li>
         <li><strong>계정·결제·광고 없음:</strong> 회원가입, 로그인, 인앱 결제, 구독, 광고 기능이 없으므로 계정 정보나 결제 정보, 광고 식별자를 처리하지 않습니다.</li>
       </ul>
@@ -341,9 +341,9 @@
       <p>앱은 아래 두 가지 파일 관련 권한만 선언합니다.</p>
       <ul>
         <li><strong><code>READ_EXTERNAL_STORAGE</code> (Android 10 이하, <code>maxSdkVersion=30</code>):</strong> 외부 저장소의 문서를 찾고 열기 위해 사용합니다.</li>
-        <li><strong><code>MANAGE_EXTERNAL_STORAGE</code> (Android 11 이상):</strong> ‘모든 파일 접근’ 권한이 필요한 기기에서 문서 찾기와 사용자가 선택한 파일 삭제를 위해 사용합니다.</li>
+        <li><strong><code>MANAGE_EXTERNAL_STORAGE</code> (Android 11 이상):</strong> 폴더 위치나 파일명을 몰라도 기기 전체에서 PDF·HWP·HWPX 문서를 자동으로 찾아 목록으로 보여 주기 위해 ‘모든 파일 접근’ 권한을 사용합니다. 또한 사용자가 선택한 파일 삭제를 위해 사용합니다.</li>
       </ul>
-      <p>이 권한은 ‘문서 찾기’ 기능을 실행할 때 요청되며, 파일 이름과 경로를 확인하고 사용자가 지정한 파일을 여는 용도로만 씁니다. 권한을 허용하지 않아도 시스템 파일 선택기로 문서를 열 수 있습니다. 권한은 Android 설정 또는 앱의 <strong>‘설정 &gt; 파일 접근 권한 취소’</strong>에서 언제든지 철회할 수 있습니다.</p>
+      <p>이 권한은 ‘문서 찾기’ 기능을 실행할 때 요청되며, 파일 이름과 경로를 확인하고 사용자가 지정한 파일을 여는 용도로만 씁니다. 스마트폰 폴더 선택이나 파일명 입력에 익숙하지 않은 사용자를 위해, 폴더나 파일명을 몰라도 자동으로 문서를 찾아 목록에 표시하는 것이 앱의 핵심 기능입니다. 권한을 허용하지 않아도 시스템 파일 선택기로 문서를 열 수 있습니다. 권한은 Android 설정 또는 앱의 <strong>‘설정 &gt; 파일 접근 권한 취소’</strong>에서 언제든지 철회할 수 있습니다.</p>
       <p class="note">문서 찾기는 외부 저장소를 순회하며 최대 500개 파일, 200,000개 디렉터리까지만 확인합니다. 이 과정에서 문서 내용을 읽거나 전송하지 않습니다.</p>
     </section>
 
@@ -445,7 +445,7 @@
       <h2><span class="no">1.</span>Scope and Key Principles</h2>
       <ul>
         <li><strong>Scope:</strong> DocuView for Android v1.1.0 (<code>kr.docuview.app</code>) only.</li>
-        <li><strong>Features:</strong> Read PDF, HWP, and HWPX documents; recent documents list; page navigation and bookmarks; document discovery; opening and deleting user-selected files; <strong>annotations (freehand pen and highlighter in 5 colors) and sharing annotated page images</strong>. Editing original documents or uploading to servers is not provided.</li>
+        <li><strong>Features:</strong> Read PDF, HWP, and HWPX documents; recent documents list; page navigation and bookmarks; document discovery; opening and deleting user-selected files; <strong>annotations (freehand pen and highlighter in 5 colors) and sharing annotated page images</strong>. Automatically finding documents without knowing their folder or file name is a core feature. Editing original documents or uploading to servers is not provided.</li>
         <li><strong>Offline by design:</strong> The app declares <strong>no INTERNET permission.</strong> It does not send data to developer servers and does not call external APIs.</li>
         <li><strong>No accounts, purchases, or ads:</strong> There is no sign-up, login, in-app purchase, subscription, or advertising, so no account, payment, or advertising identifier is processed.</li>
       </ul>
@@ -542,9 +542,9 @@
       <p>The app declares only two file-related permissions:</p>
       <ul>
         <li><strong><code>READ_EXTERNAL_STORAGE</code> (Android 10 and below, <code>maxSdkVersion=30</code>):</strong> to find and open documents on external storage.</li>
-        <li><strong><code>MANAGE_EXTERNAL_STORAGE</code> (Android 11 and above):</strong> where “All files access” is required for document discovery and deleting a file you explicitly choose.</li>
+        <li><strong><code>MANAGE_EXTERNAL_STORAGE</code> (Android 11 and above):</strong> used for “All files access” so the app can automatically find PDF, HWP, and HWPX documents anywhere on the device without requiring the user to know a folder or file name. It is also used to delete a file you explicitly choose.</li>
       </ul>
-      <p>These permissions are requested when you use “Find documents”. They are used only to check file names/paths and open files you select. You can still open documents through the system file picker without granting them, and you can revoke them at any time in Android Settings or via <strong>[Settings &gt; Revoke file access]</strong> in the app.</p>
+      <p>These permissions are requested when you use “Find documents”. They are used only to check file names/paths and open files you select. Automatic document discovery without knowing a folder or file name, especially for users who are not comfortable selecting folders on a smartphone, is a core feature of the app. You can still open documents through the system file picker without granting them, and you can revoke them at any time in Android Settings or via <strong>[Settings &gt; Revoke file access]</strong> in the app.</p>
       <p class="note">Document discovery traverses at most 500 files and 200,000 directories. It does not read or transmit document contents.</p>
     </section>
 

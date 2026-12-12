@@ -23,7 +23,11 @@ val hasSigning = listOf(storePath, storePass, keyAliasValue, keyPass).all { !it.
 
 android {
     namespace = "kr.docuview.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "kr.docuview.app"
@@ -108,7 +112,7 @@ gradle.taskGraph.whenReady {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.10.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
