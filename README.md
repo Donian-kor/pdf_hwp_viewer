@@ -168,14 +168,42 @@ pdf_hwp_viewer/
 
 ## 테스트
 
-```bash
-# 단위 테스트
-./gradlew test
+### 단위 테스트 (JVM, 기기 불필요)
 
-# 빌드 검증
+```bash
+./gradlew.bat app:testDebugUnitTest
+```
+
+순수 로직을 검증합니다: 주석 좌표 파싱, 주석 직렬화/역직렬화, 문서 타입 감지(SHA-256 헥스 인코딩 포함), 임포터 파일 한도·헤더 읽기, 페이지 클램프, 외부 URI 요청 트래커. 현재 **40개**.
+
+### instrumented 테스트 (기기/에뮬레이터 필요)
+
+```bash
+./gradlew.bat app:connectedDebugAndroidTest
+```
+
+순수 JVM 테스트로 커버할 수 없는 영역을 검증합니다. 현재 **11개**:
+
+| 대상 | 검증 내용 |
+|---|---|
+| `MigrationTest` | Room v1 → v2 마이그레이션. `page_annotations` 테이블·인덱스·기존 데이터 보존 |
+| `HwpJavascriptBridgeTest` | 콜백이 메인 스레드로 마샬링되는지, 음수 인자 보정, 에러 500자 잘림 |
+| `LauncherIconRegressionTest` | 화면용 로고가 래스터 PNG인지, 런처 아이콘이 적응형/비트맵인지, 두 리소스가 분리돼 있는지 |
+
+> 특정 기기만 지정하려면 `ANDROID_SERIAL=<serial> gradlew.bat app:connectedDebugAndroidTest`를 사용하세요.
+
+### 빌드 검증
+
+```bash
 ./gradlew.bat assembleDebug
 ./gradlew.bat assembleRelease
 ```
+
+### 검증 이력
+
+- `cd web && npm install && npm run build`
+- `./gradlew.bat test assembleDebug`
+- `./gradlew.bat app:connectedDebugAndroidTest` — Galaxy S24+, Galaxy Z 폴드3 실기기 통과
 
 ---
 
