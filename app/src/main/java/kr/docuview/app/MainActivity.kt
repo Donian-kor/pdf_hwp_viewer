@@ -3,6 +3,7 @@ package kr.docuview.app
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -69,7 +70,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
-    internal val pendingOpenUri = mutableStateOf<Uri?>(null)
+    internal val pendingOpenRequestTracker = PendingOpenRequestTracker<Uri>()
 
     /** 리더 화면에서 UI가 숨겨진 상태인지 여부. 시스템 내비게이션 바 표시를 결정한다. */
     internal val readerChromeHidden = mutableStateOf(false)
@@ -78,14 +79,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         configureSystemBars()
-        pendingOpenUri.value = resolveIncomingUri(intent)
+        publishIncomingUri(intent, savedInstanceState == null)
 
         val database = DocumentDatabase.getInstance(applicationContext)
         val settingsManager = SettingsManager(applicationContext)
 
         setContent {
             val settings by settingsManager.settings.collectAsState()
-            val incomingUri by pendingOpenUri
+            val pendingOpenRequest by pendingOpenRequestTracker.request.collectAsState()
 
             DocuViewTheme(themeMode = settings.themeMode) {
                 Surface(
@@ -95,7 +96,10 @@ class MainActivity : ComponentActivity() {
                     DocumentViewerApp(
                         database = database,
                         settingsManager = settingsManager,
-                        initialDocumentUri = incomingUri,
+                        pendingOpenRequest = pendingOpenRequest,
+                        onPendingOpenRequestHandled = { requestId ->
+                            pendingOpenRequestTracker.finish(requestId)
+                        },
                     )
                 }
             }
@@ -105,7 +109,20 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingOpenUri.value = resolveIncomingUri(intent)
+        publishIncomingUri(intent, allowRedelivery = true)
+    }
+
+    /**
+     * Publishes [intent]'s URI as a new request.
+     *
+     * On a recreated activity, the delivered intent is retained by the platform,
+     * so the same URI is intentionally republished even after the previous
+     * tracker state was lost with the process. A fresh integer-delivered intent
+     * may safely be published again because it receives a new request ID.
+     */
+    private fun publishIncomingUri(intent: Intent?, allowRedelivery: Boolean) {
+        if (!allowRedelivery) return
+        resolveIncomingUri(intent)?.let(pendingOpenRequestTracker::publish)
     }
 
     private fun resolveIncomingUri(intent: Intent?): Uri? {
@@ -118,7 +135,12 @@ class MainActivity : ComponentActivity() {
 
         return intent.data
             ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
-            ?: intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
     }
 
     override fun onResume() {
@@ -163,7 +185,8 @@ class MainActivity : ComponentActivity() {
 private fun DocumentViewerApp(
     database: DocumentDatabase,
     settingsManager: SettingsManager,
-    initialDocumentUri: Uri? = null,
+    pendingOpenRequest: PendingOpenRequest<Uri>? = null,
+    onPendingOpenRequestHandled: (Long) -> Unit = {},
 ) {
     val context = LocalContext.current
     val activity = context as? MainActivity
@@ -250,22 +273,21 @@ private fun DocumentViewerApp(
         }
     }
 
-    // 초기 문서 URI가 있으면 해당 문서를 바로 열고, 소비 후 상태를 비운다.
-    // (같은 URI로 다시 열어도 LaunchedEffect가 재실행되도록 하기 위함.)
-    val activityForUri = context as? MainActivity
-    LaunchedEffect(initialDocumentUri) {
-        val uri = initialDocumentUri ?: return@LaunchedEffect
+    // 외부에서 전달된 문서 열기 요청을 처리한다. 완료 신호는 ID가 일치하는
+    // 요청만 지우므로, 늦게 도착한 이전 처리 결과가 새 요청을 지우지 않는다.
+    LaunchedEffect(pendingOpenRequest) {
+        val request = pendingOpenRequest ?: return@LaunchedEffect
         importing = true
         errorMessage = null
         try {
-            activeDocument = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                importer.import(uri)
+            activeDocument = withContext(Dispatchers.IO) {
+                importer.import(request.value)
             }
         } catch (error: Exception) {
             errorMessage = error.message ?: "파일을 가져오지 못했습니다."
         } finally {
             importing = false
-            activityForUri?.pendingOpenUri?.value = null
+            onPendingOpenRequestHandled(request.id)
         }
     }
 
