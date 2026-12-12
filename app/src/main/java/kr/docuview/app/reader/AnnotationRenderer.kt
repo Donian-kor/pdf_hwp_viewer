@@ -13,6 +13,12 @@ object AnnotationRenderer {
         val canvas = Canvas(output)
         val w = output.width.toFloat()
         val h = output.height.toFloat()
+
+        // 하이라이트 레이어를 페이지당 1개만 재사용한다.
+        // 여러 주석이 있어도 GC 압력을 줄이기 위해 매번 새 비트맵을 만들지 않는다.
+        var highlightLayer: Bitmap? = null
+        var highlightCanvas: Canvas? = null
+
         strokes.forEach { stroke ->
             val points = stroke.points.map { it.first * w to it.second * h }
             when (stroke.tool) {
@@ -35,10 +41,17 @@ object AnnotationRenderer {
                 }
                 AnnotationTool.HIGHLIGHT -> {
                     if (points.isEmpty()) return@forEach
-                    // Draw the whole stroke as ONE path on an offscreen layer so overlapping
-                    // segments do not stack alpha and become opaque.
-                    val layer = Bitmap.createBitmap(output.width, output.height, Bitmap.Config.ARGB_8888)
-                    val layerCanvas = Canvas(layer)
+                    // 레이어를 재사용하거나 필요 시 생성한다.
+                    val layer = highlightLayer
+                    if (layer == null || layer.isRecycled) {
+                        val newLayer = Bitmap.createBitmap(output.width, output.height, Bitmap.Config.ARGB_8888)
+                        highlightLayer = newLayer
+                        highlightCanvas = Canvas(newLayer)
+                    }
+                    val layerCanvas = highlightCanvas!!
+                    // 이전 주석의 흔적을 지운다 (단일 인자 오버로드는 SRC처럼 덮어쓴다).
+                    layerCanvas.drawColor(android.graphics.Color.TRANSPARENT)
+
                     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = stroke.color.argb
                         style = Paint.Style.STROKE
@@ -56,12 +69,13 @@ object AnnotationRenderer {
                     val alphaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         alpha = (0.35f * 255).toInt()
                     }
-                    canvas.drawBitmap(layer, 0f, 0f, alphaPaint)
-                    layer.recycle()
+                    canvas.drawBitmap(highlightLayer!!, 0f, 0f, alphaPaint)
                 }
                 AnnotationTool.NONE -> Unit
             }
         }
+
+        highlightLayer?.recycle()
         return output
     }
 }

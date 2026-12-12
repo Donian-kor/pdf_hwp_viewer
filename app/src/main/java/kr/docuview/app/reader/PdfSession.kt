@@ -33,8 +33,6 @@ class PdfSession(file: File) : Closeable {
             val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             bitmap
-        } catch (error: Throwable) {
-            throw error
         } finally {
             page.close()
         }

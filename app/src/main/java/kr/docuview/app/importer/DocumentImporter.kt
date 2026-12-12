@@ -27,17 +27,16 @@ class DocumentImporter(
             val file = File(path)
             if (!file.isFile) throw IOException("파일을 찾을 수 없습니다.")
             val size = file.length()
-            val limit = if (displayName.endsWith(".pdf", ignoreCase = true)) MAX_PDF_BYTES else MAX_HWP_BYTES
-            if (size > limit) {
-                throw IOException(
-                    if (limit == MAX_PDF_BYTES) "PDF 파일은 최대 256MB까지 가져올 수 있습니다."
-                    else "HWP/HWPX 파일은 메모리 보호를 위해 최대 64MB까지 지원합니다.",
-                )
-            }
+            if (size == 0L) throw IOException("빈 파일은 열 수 없습니다.")
+
+            // 시그니처 기반으로 타입을 먼저 감지한 뒤 그 타입으로 한도를 정한다.
             val header = ByteArray(1024)
             val headerLength = FileInputStream(file).use { it.read(header) }.coerceAtLeast(0)
             val type = DocumentTypeDetector.detect(displayName, header.copyOf(headerLength))
                 ?: throw IOException("지원하지 않는 형식이거나 파일이 손상되었습니다. PDF, HWP 5.0, HWPX만 지원합니다.")
+
+            val limit = limitFor(type)
+            if (size > limit) throw IOException(limitMessage(type))
 
             val id = computeHash(file)
             val now = System.currentTimeMillis()
@@ -75,6 +74,7 @@ class DocumentImporter(
                         val count = source.read(buffer)
                         if (count < 0) break
                         totalBytes += count
+                        // 한도는 복사 중에도 체크하되, 타입 미확정 상태이므로 확장자 기반 폴백 사용.
                         val limit = if (displayName.endsWith(".pdf", ignoreCase = true)) {
                             MAX_PDF_BYTES
                         } else {
@@ -178,5 +178,17 @@ class DocumentImporter(
     companion object {
         private const val MAX_PDF_BYTES = 256L * 1024L * 1024L
         private const val MAX_HWP_BYTES = 64L * 1024L * 1024L
+
+        /** 타입에 따른 최대 파일 크기 바이트 수를 반환한다. */
+        internal fun limitFor(type: DocumentType): Long = when (type) {
+            DocumentType.PDF -> MAX_PDF_BYTES
+            DocumentType.HWP, DocumentType.HWPX -> MAX_HWP_BYTES
+        }
+
+        /** 타입에 따른 에러 메시지를 반환한다. */
+        internal fun limitMessage(type: DocumentType): String = when (type) {
+            DocumentType.PDF -> "PDF 파일은 최대 256MB까지 가져올 수 있습니다."
+            DocumentType.HWP, DocumentType.HWPX -> "HWP/HWPX 파일은 메모리 보호를 위해 최대 64MB까지 지원합니다."
+        }
     }
 }

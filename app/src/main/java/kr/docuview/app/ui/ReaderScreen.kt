@@ -529,14 +529,11 @@ fun ReaderScreen(
                     onToolChange = { annotationTool = it },
                     onColorChange = { annotationColor = it },
                     onUndo = {
-                        // 가장 최근(createdAt 최대) 주석을 삭제한다. id는 UUID라 사전순이 아니다.
-                        val last = strokes
-                            .filter { it.pageIndex == currentPage }
-                            .maxByOrNull { it.id }
-                        if (!isPdf) hwpUndoRequest++
-                        if (last != null) {
+                        // 현재 페이지에 주석이 있을 때만 삭제 요청을 보낸다.
+                        // 실제 삭제는 dao.getLastAnnotation(createdAt DESC)이 수행한다.
+                        if (strokes.any { it.pageIndex == currentPage }) {
+                            if (!isPdf) hwpUndoRequest++
                             scope.launch {
-                                // 웹뷰와 DB 상태를 일치시키기 위해 가장 최근 항목을 직접 지운다.
                                 dao.getLastAnnotation(document.id, currentPage)?.let { entity ->
                                     dao.deleteAnnotation(document.id, entity.strokeId)
                                 }

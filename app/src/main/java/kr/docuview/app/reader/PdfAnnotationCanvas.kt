@@ -57,8 +57,9 @@ fun PdfAnnotationCanvas(
     if (enabled && currentTool != AnnotationTool.NONE) {
         Canvas(
             modifier = modifier
-                // Key includes color so the gesture listener restarts when the color changes.
-                .pointerInput(currentTool, currentColor) {
+                // 키는 도구만 포함한다. 색은 rememberUpdatedState로 이미 최신 값을 읽으므로
+                // 색 변경 시 리스너를 재시작할 필요가 없다.
+                .pointerInput(currentTool) {
                     detectDragGestures(
                         onDragStart = { offset -> inProgress = listOf(offset) },
                         onDrag = { change, _ ->
