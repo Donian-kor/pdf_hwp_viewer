@@ -104,7 +104,7 @@ class DocumentImporter(
             val resolvedType = type
                 ?: throw IOException("지원하지 않는 형식이거나 파일이 손상되었습니다. PDF, HWP 5.0, HWPX만 지원합니다.")
 
-            val id = digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+            val id = toHex(digest.digest())
             val finalFile = File(documentsDir, "$id.${resolvedType.extension}")
             val existing = dao.getDocument(id)
 
@@ -151,7 +151,7 @@ class DocumentImporter(
                 digest.update(buffer, 0, count)
             }
         }
-        return digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        return toHex(digest.digest())
     }
 
     private fun queryDisplayName(uri: Uri): String {
@@ -215,3 +215,10 @@ class DocumentImporter(
         }
     }
 }
+
+/**
+ * 다이제스트 바이트를 소문자 헥스 문자열로 인코딩한다. 두 임포트 경로(file:///content://)가
+ * 같은 방식으로 문서 ID를 만들도록 하는 단일 지점이며, dedup의 핵심 규칙이다.
+ */
+internal fun toHex(bytes: ByteArray): String =
+    bytes.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }

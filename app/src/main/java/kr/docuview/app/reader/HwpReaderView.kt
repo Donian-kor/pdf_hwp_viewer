@@ -134,7 +134,7 @@ fun HwpReaderView(
                     "window.setAnnotationState($annotationEnabled, ${JSONObject.quote(annotationTool)}, ${JSONObject.quote(annotationColorHex)});",
                     null,
                 )
-                val safeRequestedPage = if (totalPages > 0) requestedPage.coerceIn(0, totalPages - 1) else requestedPage.coerceAtLeast(0)
+                val safeRequestedPage = clampRequestedPage(requestedPage, totalPages)
                 if (safeRequestedPage != lastRequestedPage) {
                     lastRequestedPage = safeRequestedPage
                     view.evaluateJavascript("window.scrollToPage(${safeRequestedPage})", null)
@@ -377,3 +377,11 @@ private const val LOCAL_ORIGIN = "https://$LOCAL_HOST"
  * 배치당 1회 더 뜨는 트레이드오프).
  */
 private const val MAX_PENDING_SHARE_IMAGES = 12
+
+/**
+ * 사용자가 요청한 페이지를 뷰어가 이동 가능한 범위로 클램프한다.
+ * 총 페이지 수를 아직 받지 못했으면(totalPages == 0) 음수만 막고, 받았으면
+ * [0, totalPages - 1] 범위로 강제한다. 웹뷰 scrollToPage에 전달되는 값의 유일한 출입구다.
+ */
+internal fun clampRequestedPage(requestedPage: Int, totalPages: Int): Int =
+    if (totalPages > 0) requestedPage.coerceIn(0, totalPages - 1) else requestedPage.coerceAtLeast(0)
