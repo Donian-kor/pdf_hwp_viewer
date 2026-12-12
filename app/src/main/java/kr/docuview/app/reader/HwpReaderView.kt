@@ -32,6 +32,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.net.URLDecoder
+import org.json.JSONObject
 
 @Composable
 fun HwpReaderView(
@@ -124,7 +125,7 @@ fun HwpReaderView(
         update = { view ->
             if (loaded) {
                 view.evaluateJavascript(
-                    "window.setAnnotationState($annotationEnabled, '$annotationTool', '$annotationColorHex');",
+                    "window.setAnnotationState($annotationEnabled, ${JSONObject.quote(annotationTool)}, ${JSONObject.quote(annotationColorHex)});",
                     null,
                 )
                 val safeRequestedPage = if (totalPages > 0) requestedPage.coerceIn(0, totalPages - 1) else requestedPage.coerceAtLeast(0)
@@ -157,8 +158,8 @@ fun HwpReaderView(
             pendingShareImages.clear()
             // 현재 페이지 + 주석 페이지 목록을 그대로 전달한다. 빈 배열이면 웹뷰가
             // 주석 있는 페이지만 선택하므로, 주석 없는 현재 페이지가 누락된다.
-            val pagesJson = sharePages.joinToString(",")
-            view.evaluateJavascript("window.requestSharedPages([$pagesJson]);", null)
+            val pagesJson = sharePages.joinToString(",", prefix = "[", postfix = "]")
+            view.evaluateJavascript("window.requestSharedPages($pagesJson);", null)
         }
     }
 
@@ -167,19 +168,19 @@ fun HwpReaderView(
         if (view != null && loaded) {
             view.evaluateJavascript("window.__docuviewPageSync = true;", null)
             view.evaluateJavascript(
-                "window.setAnnotationState($annotationEnabled, '$annotationTool', '$annotationColorHex');",
+                "window.setAnnotationState($annotationEnabled, ${JSONObject.quote(annotationTool)}, ${JSONObject.quote(annotationColorHex)});",
                 null,
             )
             // Restore saved annotations now that the viewer script is ready.
-            // encodeAnnotationsForWebView가 이미 이스케이프하므로 여기서 다시 하지 않는다.
-            view.evaluateJavascript("window.loadAnnotations('$annotationsJson');", null)
+            // JSONObject.quote handles quotes, backslashes and line breaks safely.
+            view.evaluateJavascript("window.loadAnnotations(${JSONObject.quote(annotationsJson)});", null)
         }
     }
 
     LaunchedEffect(annotationsJson) {
         val view = webView
         if (view != null && loaded) {
-            view.evaluateJavascript("window.loadAnnotations('$annotationsJson');", null)
+            view.evaluateJavascript("window.loadAnnotations(${JSONObject.quote(annotationsJson)});", null)
         }
     }
 
