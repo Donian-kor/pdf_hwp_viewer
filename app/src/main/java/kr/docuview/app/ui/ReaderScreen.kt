@@ -459,8 +459,11 @@ fun ReaderScreen(
                     filePath = document.localPath,
                     documentId = document.id,
                     initialPage = startPage,
-                    requestedPage = currentPage,
+                    requestedPage = requestedPage,
                     onPageChanged = { page, count ->
+                        // Scroll reports only update the visible-page state. They must not
+                        // feed back into requestedPage, or programmatic smooth scrolling
+                        // fights the user's finger scroll and appears to stick midway.
                         currentPage = page
                         if (count > 0) pageCount = count
                     },
