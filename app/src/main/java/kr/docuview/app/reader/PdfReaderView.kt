@@ -42,8 +42,11 @@ import kr.docuview.app.data.AnnotationColor
 import kr.docuview.app.data.AnnotationStroke
 import kr.docuview.app.data.AnnotationTool
 import kotlin.math.hypot
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -74,13 +77,14 @@ fun PdfReaderView(
         }
     }
 
+    val closeScope = remember(filePath) { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
     DisposableEffect(session) {
         sessionRef(session)
         val activeSession = session
         onDispose {
             sessionRef(null)
             activeSession?.let { closing ->
-                Thread { runCatching { closing.close() } }.start()
+                closeScope.launch { runCatching { closing.close() } }
             }
         }
     }

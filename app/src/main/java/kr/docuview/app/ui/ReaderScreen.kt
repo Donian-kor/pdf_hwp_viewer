@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -114,13 +115,13 @@ fun ReaderScreen(
     val showChrome = !immersive || chromeVisible
 
     val startPage = if (restoreLastPage) document.lastPage.coerceAtLeast(0) else 0
-    var currentPage by remember(document.id) { mutableIntStateOf(startPage) }
-    var requestedPage by remember(document.id) { mutableIntStateOf(startPage) }
-    var pageCount by remember(document.id) { mutableIntStateOf(document.totalPages.coerceAtLeast(0)) }
+    var currentPage by rememberSaveable(document.id) { mutableIntStateOf(startPage) }
+    var requestedPage by rememberSaveable(document.id) { mutableIntStateOf(startPage) }
+    var pageCount by rememberSaveable(document.id) { mutableIntStateOf(document.totalPages.coerceAtLeast(0)) }
 
-    var annotationMode by remember(document.id) { mutableStateOf(false) }
-    var annotationTool by remember(document.id) { mutableStateOf(AnnotationTool.NONE) }
-    var annotationColor by remember(document.id) { mutableStateOf(AnnotationColor.RED) }
+    var annotationMode by rememberSaveable(document.id) { mutableStateOf(false) }
+    var annotationTool by rememberSaveable(document.id) { mutableStateOf(AnnotationTool.NONE) }
+    var annotationColor by rememberSaveable(document.id) { mutableStateOf(AnnotationColor.RED) }
 
     val toggleChrome = {
         // UI를 숨길 때 주석 모드도 함께 종료해야 전체 화면에서 확대·이동이 방해받지 않는다.
@@ -375,7 +376,7 @@ fun ReaderScreen(
                                 requestedPage = target
                             },
                             modifier = Modifier
-                                .size(if (denseUi) 26.dp else 30.dp)
+                                .size(48.dp)
                                 .background(
                                     if (pageCount > 0 && currentPage > 0) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
                                     shape = CircleShape,
@@ -415,7 +416,7 @@ fun ReaderScreen(
                                 requestedPage = target
                             },
                             modifier = Modifier
-                                .size(if (denseUi) 26.dp else 30.dp)
+                                .size(48.dp)
                                 .background(
                                     if (pageCount > 0 && currentPage < pageCount - 1) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
                                     shape = CircleShape,
@@ -650,7 +651,7 @@ private fun BookmarkDialog(
                             Text("${bookmark.pageIndex + 1} 페이지", modifier = Modifier.weight(1f))
                             IconButton(
                                 onClick = { onDelete(bookmark.pageIndex) },
-                                modifier = Modifier.size(36.dp),
+                                modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(Icons.Outlined.DeleteOutline, contentDescription = "북마크 삭제")
                             }

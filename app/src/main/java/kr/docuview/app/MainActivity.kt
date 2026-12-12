@@ -41,8 +41,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -174,17 +176,17 @@ private fun DocumentViewerApp(
     val scope = rememberCoroutineScope()
 
     var activeDocument by remember { mutableStateOf<kr.docuview.app.data.DocumentEntity?>(null) }
-    var showBrowser by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showPrivacyPolicy by remember { mutableStateOf(false) }
+    var showBrowser by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
     val scanCache = remember(context) { DocumentScanCache(context.applicationContext) }
     var scannedFiles by remember { mutableStateOf(scanCache.loadFiles()) }
     // 캐시된 목록은 즉시 보여주되, 프로세스 시작 후 첫 문서찾기 진입 시 한 번 재스캔한다.
-    var hasScanned by remember { mutableStateOf(false) }
+    var hasScanned by rememberSaveable { mutableStateOf(false) }
     var scanningFiles by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var selectedTab by remember { mutableStateOf(0) }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     // 뒤로 가기 및 앱 완전 종료 처리
     BackHandler {
