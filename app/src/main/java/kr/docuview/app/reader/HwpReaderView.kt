@@ -171,16 +171,15 @@ fun HwpReaderView(
                 null,
             )
             // Restore saved annotations now that the viewer script is ready.
-            val escaped = annotationsJson.replace("'", "\\'")
-            view.evaluateJavascript("window.loadAnnotations('$escaped');", null)
+            // encodeAnnotationsForWebView가 이미 이스케이프하므로 여기서 다시 하지 않는다.
+            view.evaluateJavascript("window.loadAnnotations('$annotationsJson');", null)
         }
     }
 
     LaunchedEffect(annotationsJson) {
         val view = webView
         if (view != null && loaded) {
-            val escaped = annotationsJson.replace("'", "\\'")
-            view.evaluateJavascript("window.loadAnnotations('$escaped');", null)
+            view.evaluateJavascript("window.loadAnnotations('$annotationsJson');", null)
         }
     }
 

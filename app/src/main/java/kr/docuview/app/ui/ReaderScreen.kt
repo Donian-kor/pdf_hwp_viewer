@@ -474,14 +474,7 @@ fun ReaderScreen(
                         val colorValue = AnnotationColor.entries.firstOrNull { it.hex.equals(colorHex, ignoreCase = true) }
                             ?: AnnotationColor.RED
                         // Parse JSON like [[0.1,0.2],[0.3,0.4]] produced by the WebView.
-                        val points = Regex("\\[([0-9.\\-eE]+),([0-9.\\-eE]+)]")
-                            .findAll(pointsJson)
-                            .mapNotNull { match ->
-                                val x = match.groupValues[1].toFloatOrNull()
-                                val y = match.groupValues[2].toFloatOrNull()
-                                if (x != null && y != null) x to y else null
-                            }
-                            .toList()
+                        val points = parsePointsJson(pointsJson)
                         saveStroke(
                             AnnotationStroke.create(
                                 pageIndex = pageIndex,
@@ -589,6 +582,36 @@ fun ReaderScreen(
         }
     }
 
+}
+
+/**
+ * Parses the [[x,y],[x,y]] point array produced by the HWP WebView renderer.
+ * Uses a hand-rolled scanner instead of org.json because unit tests run with
+ * stubbed android.jar values (isReturnDefaultValues).
+ */
+internal fun parsePointsJson(pointsJson: String): List<Pair<Float, Float>> {
+    val points = mutableListOf<Pair<Float, Float>>()
+    var i = 0
+    while (i < pointsJson.length) {
+        if (pointsJson[i] != '[') { i++; continue }
+        // 외부 배열 여는 대괄호는 건너뛴다(다음 문자가 또 '['이면 좌표 쌍의 시작).
+        val close = pointsJson.indexOf(']', i)
+        if (close < 0) break
+        val body = pointsJson.substring(i + 1, close)
+        if (body.contains('[')) {
+            // Outer array wrapper: retry at the inner bracket.
+            i++
+            continue
+        }
+        val comma = body.indexOf(',')
+        if (comma > 0) {
+            val x = body.substring(0, comma).trim().toFloatOrNull()
+            val y = body.substring(comma + 1).trim().toFloatOrNull()
+            if (x != null && y != null) points += x to y
+        }
+        i = close + 1
+    }
+    return points
 }
 
 @Composable
