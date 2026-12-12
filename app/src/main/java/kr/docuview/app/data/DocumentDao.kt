@@ -17,9 +17,6 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE localPath = :path")
     suspend fun getDocumentsByLocalPath(path: String): List<DocumentEntity>
 
-    @Query("SELECT * FROM documents WHERE displayName = :name")
-    suspend fun getDocumentsByName(name: String): List<DocumentEntity>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertDocument(document: DocumentEntity)
 
@@ -58,9 +55,6 @@ interface DocumentDao {
 
     @Query("DELETE FROM page_annotations WHERE documentId = :documentId AND strokeId = :strokeId")
     suspend fun deleteAnnotation(documentId: String, strokeId: String)
-
-    @Query("DELETE FROM page_annotations WHERE documentId = :documentId AND pageIndex = :pageIndex")
-    suspend fun clearPageAnnotations(documentId: String, pageIndex: Int)
 
     @Query("DELETE FROM page_annotations WHERE documentId = :documentId")
     suspend fun clearAllAnnotations(documentId: String)

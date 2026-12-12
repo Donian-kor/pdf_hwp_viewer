@@ -96,7 +96,13 @@ fun HwpReaderView(
                     runCatching { Base64.decode(data, Base64.DEFAULT) }.getOrNull()?.let { bytes ->
                         pendingShareImages.add(bytes)
                         mainHandler.removeCallbacks(flushRunnable)
-                        mainHandler.postDelayed(flushRunnable, 1200L)
+                        if (pendingShareImages.size >= MAX_PENDING_SHARE_IMAGES) {
+                            // 상한 도달: 지금까지 받은 것을 먼저 내보내 힙 피크를 제한한다.
+                            // 이후 페이지는 다시 누적되고 도신이 오면 남은 것을 확정 플러시한다.
+                            flushPendingShare()
+                        } else {
+                            mainHandler.postDelayed(flushRunnable, 1200L)
+                        }
                     }
                 }
             },
@@ -363,3 +369,11 @@ private class LocalHwpWebViewClient(
 
 private const val LOCAL_HOST = "docviewer.local"
 private const val LOCAL_ORIGIN = "https://$LOCAL_HOST"
+
+/**
+ * 공유 배치에서 한 번에 메모리에 쌓을 수 있는 PNG 최대 장수. 페이지당 PNG가
+ * 수백 KB~1MB 수준이므로 12장이면 최대 약 12MB 피크다. 초과분은 폐기하지 않고
+ * 즉시 중간 플러시해 다음 배치로 이어지므로 데이터 유실은 없다(공유 시트가
+ * 배치당 1회 더 뜨는 트레이드오프).
+ */
+private const val MAX_PENDING_SHARE_IMAGES = 12

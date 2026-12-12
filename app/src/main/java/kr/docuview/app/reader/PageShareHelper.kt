@@ -8,10 +8,6 @@ import java.io.File
 import java.io.FileOutputStream
 
 object PageShareHelper {
-    fun shareBitmap(context: Context, bitmap: Bitmap, fileName: String) {
-        shareBitmaps(context, listOf(bitmap), fileName)
-    }
-
     /** Shares one or more PNG images via ACTION_SEND_MULTIPLE (or ACTION_SEND for one). */
     fun shareBitmaps(context: Context, bitmaps: List<Bitmap>, baseFileName: String) {
         if (bitmaps.isEmpty()) return

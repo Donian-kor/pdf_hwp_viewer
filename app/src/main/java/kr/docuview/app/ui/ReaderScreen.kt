@@ -498,15 +498,23 @@ fun ReaderScreen(
                     shareRequest = hwpShareRequest,
                     sharePages = hwpSharePages,
                     onSharedImages = { bytesList ->
-                        val bitmaps = bytesList.mapNotNull { bytes ->
-                            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        }
-                        if (bitmaps.isNotEmpty()) {
-                            PageShareHelper.shareBitmaps(
-                                context,
-                                bitmaps,
-                                "docuview-hwp-annotated-${System.currentTimeMillis()}",
-                            )
+                        // 디코딩과 PNG 재인코딩·파일 쓰기는 무거운 벌크 작업이므로 메인 스레드에서
+                        // 직접 실행하지 않는다. PDF 공유 경로가 취하는 것과 동일한 IO 디스패처 보호다.
+                        scope.launch {
+                            val bitmaps = withContext(Dispatchers.IO) {
+                                bytesList.mapNotNull { bytes ->
+                                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                }
+                            }
+                            if (bitmaps.isNotEmpty()) {
+                                withContext(Dispatchers.IO) {
+                                    PageShareHelper.shareBitmaps(
+                                        context,
+                                        bitmaps,
+                                        "docuview-hwp-annotated-${System.currentTimeMillis()}",
+                                    )
+                                }
+                            }
                         }
                     },
                 )

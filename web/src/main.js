@@ -328,54 +328,6 @@ window.clearAllAnnotations = () => {
   document.querySelectorAll('.page').forEach((page) => redrawPage(Number(page.dataset.pageIndex)));
 };
 
-window.requestSharedPage = async (pageIndex) => {
-  try {
-    if (!documentHandle) throw new Error('document not loaded');
-
-    // Determine the page actually visible in the viewport (WebView zoom/scroll aware).
-    // Fall back to the supplied pageIndex when nothing is measurable.
-    let targetPage = Number.isFinite(pageIndex) ? pageIndex : currentPage;
-    const centerY = window.innerHeight / 2;
-    const hit = document.elementFromPoint(window.innerWidth / 2, centerY);
-    const hitPage = hit?.closest?.('.page');
-    if (hitPage && pagesNode.contains(hitPage)) {
-      targetPage = Number(hitPage.dataset.pageIndex);
-    } else {
-      for (const candidate of pagesNode.children) {
-        if (candidate.getBoundingClientRect().bottom >= centerY) {
-          targetPage = Number(candidate.dataset.pageIndex);
-          break;
-        }
-      }
-    }
-
-    const svg = documentHandle.renderPageSvg(targetPage);
-    const svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    const image = new Image();
-    await new Promise((resolve, reject) => {
-      image.onload = resolve;
-      image.onerror = reject;
-      image.src = svgUrl;
-    });
-
-    const width = 1600;
-    const height = Math.round(width * ((image.naturalHeight / image.naturalWidth) || 1.3));
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(image, 0, 0, width, height);
-    annotations.filter((a) => a.pageIndex === targetPage)
-      .forEach((a) => drawStrokeOnContext(ctx, a, width, height));
-    const dataUrl = canvas.toDataURL('image/png');
-    globalThis.AndroidBridge?.onSharedPage?.(dataUrl.substring(dataUrl.indexOf(',') + 1));
-  } catch (error) {
-    try { globalThis.AndroidBridge?.onSharedPage?.(''); } catch (_) { }
-  }
-};
-
 // Share multiple pages. Each page is sent separately because a single JSON array
 // of base64 PNGs would exceed the Binder transaction limit (~1MB) and fail silently.
 window.requestSharedPages = async (pageIndexes) => {
