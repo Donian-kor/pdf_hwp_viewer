@@ -93,6 +93,11 @@ android {
         getByName("main") {
             assets.srcDir { privacyAssetsDir }
         }
+        // MigrationTestHelper가 v1/v2 스키마 JSON을 찾으려면 androidTest 에셋에
+        // 스키마 디렉터리가 포함돼야 한다.
+        getByName("androidTest") {
+            assets.srcDir("schemas")
+        }
     }
     tasks.matching {
         it.name == "mergeDebugAssets" ||
@@ -117,6 +122,20 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// Room 2.8.5의 스키마 번들 클래스(SchemaBundle/FieldBundle 등)는 kotlinx.serialization
+// 1.8.1로 컴파일돼 있다. 그런데 android.dependency.useConstraints=true인 이 프로젝트에서
+// AGP가 주입하는 strictly 1.7.3 하한이 1.8.1을 억눌러, MigrationTestHelper가 스키마 JSON을
+// 파싱할 때 AbstractMethodError(GeneratedSerializer.typeParametersSerializers)가 났다.
+// Room이 선언한 버전을 그대로 쓰도록 serialization을 1.8.1로 고정한다.
+configurations.configureEach {
+    resolutionStrategy {
+        force("org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1")
+        force("org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.8.1")
+        force("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+        force("org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.8.1")
+    }
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
@@ -137,4 +156,8 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.room:room-testing:2.8.5")
 }

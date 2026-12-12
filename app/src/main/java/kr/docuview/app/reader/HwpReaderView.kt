@@ -253,7 +253,11 @@ private fun createHwpWebView(
     }
 }
 
-private class HwpJavascriptBridge(
+/**
+ * WebView와 Kotlin 간 JS 브리지. JS 스레드에서 호출되지만 모든 콜백을 메인
+ * 스레드로 마샬링한다. instrumented 테스트에서 계약을 검증하므로 internal로 공개한다.
+ */
+internal class HwpJavascriptBridge(
     // Callback properties use a distinct "Callback" suffix so they never shadow the
     // @JavascriptInterface methods below (which would cause self-recursion).
     private val onLoadedCallback: (Int) -> Unit,
