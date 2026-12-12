@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
@@ -136,6 +137,10 @@ fun ReaderScreen(
     var hwpClearRequest by remember(document.id) { mutableIntStateOf(0) }
     var hwpShareRequest by remember(document.id) { mutableIntStateOf(0) }
     var hwpSharePages by remember(document.id) { mutableStateOf<List<Int>>(emptyList()) }
+    // 북마크 목록 다이얼로그 표시 여부.
+    var showBookmarkDialog by remember(document.id) { mutableStateOf(false) }
+    val bookmarkFlow = remember(document.id, dao) { dao.observeBookmarks(document.id) }
+    val bookmarks by bookmarkFlow.collectAsState(initial = emptyList())
 
     val annotationsByPage = remember(strokes) { strokes.groupBy { it.pageIndex } }
     val isPdf = document.extension == "pdf"
@@ -266,6 +271,33 @@ fun ReaderScreen(
                                 if (pageCount > 0) "${currentPage + 1} / $pageCount" else document.extension.uppercase(),
                                 style = if (denseUi) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        // 북마크: 현재 페이지를 추가하고 목록 다이얼로그로 이동/삭제한다.
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        dao.insertBookmark(
+                                            BookmarkEntity(
+                                                documentId = document.id,
+                                                pageIndex = currentPage,
+                                                createdAt = System.currentTimeMillis(),
+                                            ),
+                                        )
+                                    }
+                                }
+                                showBookmarkDialog = true
+                            },
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(MaterialTheme.colorScheme.surface, shape = CircleShape),
+                        ) {
+                            Icon(
+                                Icons.Default.BookmarkAdd,
+                                contentDescription = "북마크 추가 및 보기",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                         if (isPdf || document.extension == "hwp" || document.extension == "hwpx") {
@@ -496,16 +528,17 @@ fun ReaderScreen(
                     onToolChange = { annotationTool = it },
                     onColorChange = { annotationColor = it },
                     onUndo = {
-                        if (isPdf) {
-                            val last = strokes.filter { it.pageIndex == currentPage }.maxByOrNull { it.id }
-                            if (last != null) {
-                                scope.launch { dao.deleteAnnotation(document.id, last.id) }
-                            }
-                        } else {
-                            hwpUndoRequest++
-                            val last = strokes.filter { it.pageIndex == currentPage }.maxByOrNull { it.id }
-                            if (last != null) {
-                                scope.launch { dao.deleteAnnotation(document.id, last.id) }
+                        // 가장 최근(createdAt 최대) 주석을 삭제한다. id는 UUID라 사전순이 아니다.
+                        val last = strokes
+                            .filter { it.pageIndex == currentPage }
+                            .maxByOrNull { it.id }
+                        if (!isPdf) hwpUndoRequest++
+                        if (last != null) {
+                            scope.launch {
+                                // 웹뷰와 DB 상태를 일치시키기 위해 가장 최근 항목을 직접 지운다.
+                                dao.getLastAnnotation(document.id, currentPage)?.let { entity ->
+                                    dao.deleteAnnotation(document.id, entity.strokeId)
+                                }
                             }
                         }
                     },
@@ -515,6 +548,21 @@ fun ReaderScreen(
                         if (!isPdf) hwpClearRequest++
                     },
                     onClose = { annotationMode = false },
+                )
+            }
+
+            if (showBookmarkDialog) {
+                BookmarkDialog(
+                    bookmarks = bookmarks,
+                    onDismiss = { showBookmarkDialog = false },
+                    onSelect = { page ->
+                        currentPage = page
+                        requestedPage = page
+                        showBookmarkDialog = false
+                    },
+                    onDelete = { page ->
+                        scope.launch { dao.deleteBookmark(document.id, page) }
+                    },
                 )
             }
 

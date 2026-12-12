@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
-    private val pendingOpenUri = mutableStateOf<Uri?>(null)
+    internal val pendingOpenUri = mutableStateOf<Uri?>(null)
 
     /** 리더 화면에서 UI가 숨겨진 상태인지 여부. 시스템 내비게이션 바 표시를 결정한다. */
     internal val readerChromeHidden = mutableStateOf(false)
@@ -262,20 +262,22 @@ private fun DocumentViewerApp(
         }
     }
 
-    // 초기 문서 URI가 있으면 해당 문서를 바로 엽니다.
+    // 초기 문서 URI가 있으면 해당 문서를 바로 열고, 소비 후 상태를 비운다.
+    // (같은 URI로 다시 열어도 LaunchedEffect가 재실행되도록 하기 위함.)
+    val activityForUri = context as? MainActivity
     LaunchedEffect(initialDocumentUri) {
-        if (initialDocumentUri != null) {
-            importing = true
-            errorMessage = null
-            try {
-                activeDocument = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    importer.import(initialDocumentUri)
-                }
-            } catch (error: Exception) {
-                errorMessage = error.message ?: "파일을 가져오지 못했습니다."
-            } finally {
-                importing = false
+        val uri = initialDocumentUri ?: return@LaunchedEffect
+        importing = true
+        errorMessage = null
+        try {
+            activeDocument = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                importer.import(uri)
             }
+        } catch (error: Exception) {
+            errorMessage = error.message ?: "파일을 가져오지 못했습니다."
+        } finally {
+            importing = false
+            activityForUri?.pendingOpenUri?.value = null
         }
     }
 
@@ -393,8 +395,9 @@ private fun DocumentViewerApp(
                             },
                             onFileDeleted = { file ->
                                 scope.launch {
+                                    // 경로가 일치하는 문서만 삭제한다. 이름 기준 폴백은
+                                    // 같은 이름의 무관한 문서까지 지울 수 있다.
                                     val deletedDocuments = dao.getDocumentsByLocalPath(file.absolutePath)
-                                        .ifEmpty { dao.getDocumentsByName(file.name) }
                                     deletedDocuments.forEach { dao.deleteDocument(it.id) }
                                     if (activeDocument?.localPath == file.absolutePath) {
                                         activeDocument = null

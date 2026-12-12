@@ -47,6 +47,9 @@ interface DocumentDao {
     @Query("SELECT * FROM page_annotations WHERE documentId = :documentId AND pageIndex = :pageIndex ORDER BY createdAt ASC")
     suspend fun getAnnotations(documentId: String, pageIndex: Int): List<PageAnnotationEntity>
 
+    @Query("SELECT * FROM page_annotations WHERE documentId = :documentId AND pageIndex = :pageIndex ORDER BY createdAt DESC LIMIT 1")
+    suspend fun getLastAnnotation(documentId: String, pageIndex: Int): PageAnnotationEntity?
+
     @Query("SELECT * FROM page_annotations WHERE documentId = :documentId ORDER BY pageIndex ASC, createdAt ASC")
     fun observeAnnotations(documentId: String): Flow<List<PageAnnotationEntity>>
 

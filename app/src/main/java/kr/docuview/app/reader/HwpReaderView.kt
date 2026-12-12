@@ -103,7 +103,6 @@ fun HwpReaderView(
                 mainHandler.removeCallbacks(flushRunnable)
                 mainHandler.post(flushRunnable)
             },
-            onSharedImagesCallback = { /* legacy multi-payload path, unused */ },
         )
     }
 
@@ -156,8 +155,10 @@ fun HwpReaderView(
         val view = webView
         if (view != null && loaded && shareRequest > 0) {
             pendingShareImages.clear()
-            // Empty array → the WebView picks every page that actually has annotations.
-            view.evaluateJavascript("window.requestSharedPages([]);", null)
+            // 현재 페이지 + 주석 페이지 목록을 그대로 전달한다. 빈 배열이면 웹뷰가
+            // 주석 있는 페이지만 선택하므로, 주석 없는 현재 페이지가 누락된다.
+            val pagesJson = sharePages.joinToString(",")
+            view.evaluateJavascript("window.requestSharedPages([$pagesJson]);", null)
         }
     }
 
@@ -207,21 +208,6 @@ fun HwpReaderView(
     }
 }
 
-/** Captures the current WebView surface as PNG bytes (fallback when JS canvas is tainted). */
-@SuppressLint("WrongThread")
-private fun captureWebViewToPng(view: WebView): ByteArray {
-    val bitmap = android.graphics.Bitmap.createBitmap(
-        view.width.coerceAtLeast(1),
-        view.height.coerceAtLeast(1),
-        android.graphics.Bitmap.Config.ARGB_8888,
-    )
-    view.draw(android.graphics.Canvas(bitmap))
-    val stream = java.io.ByteArrayOutputStream()
-    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
-    bitmap.recycle()
-    return stream.toByteArray()
-}
-
 @SuppressLint("SetJavaScriptEnabled")
 private fun createHwpWebView(
     context: Context,
@@ -262,7 +248,6 @@ private class HwpJavascriptBridge(
     private val onStrokeCallback: (Int, String, String, String) -> Unit,
     private val onSharedImageCallback: (String) -> Unit,
     private val onSharedPageBatchDoneCallback: (Int) -> Unit,
-    private val onSharedImagesCallback: (List<String>) -> Unit,
 ) {
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -299,23 +284,6 @@ private class HwpJavascriptBridge(
     @JavascriptInterface
     fun onSharedPageBatchDone(sentCount: Int) {
         mainHandler.post { onSharedPageBatchDoneCallback(sentCount) }
-    }
-
-    /** Accepts a JSON array of base64 PNG strings for multi-page sharing. */
-    @JavascriptInterface
-    fun onSharedPages(base64ListJson: String) {
-        val list = runCatching {
-            val array = org.json.JSONArray(base64ListJson)
-            (0 until array.length()).mapNotNull { index ->
-                array.optString(index, "").takeIf { it.isNotBlank() }
-            }
-        }.getOrElse {
-            // Fallback: naive split (should rarely be hit with valid JSON).
-            base64ListJson.trim('[', ']').split(',')
-                .map { it.trim('"') }
-                .filter { it.isNotBlank() }
-        }
-        mainHandler.post { onSharedImagesCallback(list) }
     }
 }
 
