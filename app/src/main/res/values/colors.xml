@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 적응형 런처 아이콘 배경색 (mipmap-anydpi-v26/ic_launcher.xml 참조) -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>
