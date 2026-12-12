@@ -415,7 +415,16 @@ private fun DocumentViewerApp(
                             importing = importing,
                             errorMessage = errorMessage,
                             onOpenPicker = { openBrowser() },
-                            onOpenDocument = { activeDocument = it },
+                            onOpenDocument = { document ->
+                                // 홈 화면은 importer를 거치지 않으므로, 외부에서 삭제·이동된
+                                // file:// 문서는 여기서 존재 여부를 확인해야 한다.
+                                // 확인하지 않으면 리더가 기술적 예외 문자열을 노출한다.
+                                if (java.io.File(document.localPath).isFile) {
+                                    activeDocument = document
+                                } else {
+                                    errorMessage = "원본 파일이 삭제되어 열 수 없습니다."
+                                }
+                            },
                             onDismissError = { errorMessage = null },
                             compactMode = settings.compactMode,
                         )

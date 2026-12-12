@@ -69,7 +69,10 @@ object AnnotationRenderer {
                     val alphaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         alpha = (0.35f * 255).toInt()
                     }
-                    canvas.drawBitmap(highlightLayer!!, 0f, 0f, alphaPaint)
+                    // 로컬 val로 고정하면 이후 호출에서 레이어가 바뀌거나 리사이클돼도
+                    // 같은 비트맵을 한 세트로 쓴다. 컴파일러가 위 분기로 non-null을 보장한다.
+                    val layerToDraw = highlightLayer
+                    canvas.drawBitmap(layerToDraw, 0f, 0f, alphaPaint)
                 }
                 AnnotationTool.NONE -> Unit
             }

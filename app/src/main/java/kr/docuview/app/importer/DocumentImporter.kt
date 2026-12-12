@@ -68,24 +68,31 @@ class DocumentImporter(
             val digest = MessageDigest.getInstance("SHA-256")
             var totalBytes = 0L
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            var type: DocumentType? = null
+
             input.use { source ->
+                // 복사를 시작하기 전에 헤더를 먼저 읽어 타입을 확정한다.
+                // file:// 경로와 동일하게 시그니처 기준으로 한도를 정해야 확장자가 없거나
+                // 틀린 큰 PDF가 HWP 한도(64MB)로 잘리는 문제가 생기지 않는다.
+                val header = readHeader(source)
+                if (header.isEmpty()) throw IOException("빈 파일은 열 수 없습니다.")
+                val detected = DocumentTypeDetector.detect(displayName, header)
+                    ?: throw IOException("지원하지 않는 형식이거나 파일이 손상되었습니다. PDF, HWP 5.0, HWPX만 지원합니다.")
+                type = detected
+                val limit = limitFor(detected)
+
                 java.io.FileOutputStream(tempFile).buffered().use { output ->
+                    // 이미 읽어 둔 헤더부터 기록한다.
+                    totalBytes += header.size
+                    if (totalBytes > limit) throw IOException(limitMessage(detected))
+                    digest.update(header)
+                    output.write(header)
+
                     while (true) {
                         val count = source.read(buffer)
                         if (count < 0) break
                         totalBytes += count
-                        // 한도는 복사 중에도 체크하되, 타입 미확정 상태이므로 확장자 기반 폴백 사용.
-                        val limit = if (displayName.endsWith(".pdf", ignoreCase = true)) {
-                            MAX_PDF_BYTES
-                        } else {
-                            MAX_HWP_BYTES
-                        }
-                        if (totalBytes > limit) {
-                            throw IOException(
-                                if (limit == MAX_PDF_BYTES) "PDF 파일은 최대 256MB까지 가져올 수 있습니다."
-                                else "HWP/HWPX 파일은 메모리 보호를 위해 최대 64MB까지 지원합니다.",
-                            )
-                        }
+                        if (totalBytes > limit) throw IOException(limitMessage(detected))
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
                     }
@@ -93,14 +100,12 @@ class DocumentImporter(
                 }
             }
 
-            if (totalBytes == 0L) throw IOException("빈 파일은 열 수 없습니다.")
-            val header = ByteArray(1024)
-            val headerLength = FileInputStream(tempFile).use { it.read(header) }.coerceAtLeast(0)
-            val type = DocumentTypeDetector.detect(displayName, header.copyOf(headerLength))
+            // detect()가 실패하면 위에서 이미 던졌으므로 이 값은 항상 존재한다.
+            val resolvedType = type
                 ?: throw IOException("지원하지 않는 형식이거나 파일이 손상되었습니다. PDF, HWP 5.0, HWPX만 지원합니다.")
 
             val id = digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
-            val finalFile = File(documentsDir, "$id.${type.extension}")
+            val finalFile = File(documentsDir, "$id.${resolvedType.extension}")
             val existing = dao.getDocument(id)
 
             if (existing == null || !finalFile.isFile) {
@@ -116,14 +121,14 @@ class DocumentImporter(
             val now = System.currentTimeMillis()
             val document = existing?.copy(
                 displayName = displayName,
-                extension = type.extension,
+                extension = resolvedType.extension,
                 localPath = finalFile.absolutePath,
                 sizeBytes = totalBytes,
                 lastOpenedAt = now,
             ) ?: DocumentEntity(
                 id = id,
                 displayName = displayName,
-                extension = type.extension,
+                extension = resolvedType.extension,
                 localPath = finalFile.absolutePath,
                 sizeBytes = totalBytes,
                 lastOpenedAt = now,
@@ -178,6 +183,24 @@ class DocumentImporter(
     companion object {
         private const val MAX_PDF_BYTES = 256L * 1024L * 1024L
         private const val MAX_HWP_BYTES = 64L * 1024L * 1024L
+
+        /** 타입 판정에 사용하는 헤더 길이. PDF 시그니처는 1 KiB 안에서 허용 오프셋으로 찾는다. */
+        const val HEADER_BYTES = 1024
+
+        /**
+         * 스트림 시작 부분에서 최대 [HEADER_BYTES]만큼 읽되, 한 번의 read로 짧게 끝나도
+         * EOF까지 채워서 반환한다. 시그니처 판정은 읽은 길이에 민감하므로 부분 읽기를 허용하면 안 된다.
+         */
+        internal fun readHeader(source: InputStream): ByteArray {
+            val buffer = ByteArray(HEADER_BYTES)
+            var offset = 0
+            while (offset < HEADER_BYTES) {
+                val count = source.read(buffer, offset, HEADER_BYTES - offset)
+                if (count < 0) break
+                offset += count
+            }
+            return buffer.copyOf(offset)
+        }
 
         /** 타입에 따른 최대 파일 크기 바이트 수를 반환한다. */
         internal fun limitFor(type: DocumentType): Long = when (type) {
