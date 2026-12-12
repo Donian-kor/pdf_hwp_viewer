@@ -217,6 +217,9 @@ private fun createHwpWebView(
 ): WebView {
     return WebView(context).apply {
         setBackgroundColor(android.graphics.Color.rgb(233, 235, 240))
+        isNestedScrollingEnabled = true
+        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+        overScrollMode = android.view.View.OVER_SCROLL_NEVER
         settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = false
@@ -229,6 +232,11 @@ private fun createHwpWebView(
             builtInZoomControls = true
             displayZoomControls = false
             safeBrowsingEnabled = true
+            // Text-only layouts avoid repeated expensive reflow while pages attach.
+            layoutAlgorithm = WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING
+            cacheMode = WebSettings.LOAD_NO_CACHE
+            loadsImagesAutomatically = true
+            blockNetworkLoads = true
         }
         addJavascriptInterface(bridge, "AndroidBridge")
         webViewClient = LocalHwpWebViewClient(context.applicationContext, file)

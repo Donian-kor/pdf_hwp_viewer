@@ -12,6 +12,9 @@ let currentPage = -1;
 let documentPageCount = 0;
 let renderObserver = null;
 let reportTimer = 0;
+let pageSyncFrame = 0;
+let renderedPages = new Set();
+let renderQueued = false;
 
 // ---- annotation state ----
 let annotations = [];
@@ -29,10 +32,10 @@ function nextFrame() {
 }
 
 function schedulePageSync() {
-  window.clearTimeout(reportTimer);
-  reportTimer = window.setTimeout(() => {
+  if (pageSyncFrame) return;
+  pageSyncFrame = window.requestAnimationFrame(() => {
+    pageSyncFrame = 0;
     if (documentPageCount <= 0) return;
-
     const centerY = window.innerHeight / 2;
     const hit = document.elementFromPoint(window.innerWidth / 2, centerY);
     const page = hit?.closest?.('.page');
@@ -40,14 +43,13 @@ function schedulePageSync() {
       reportPage(Number(page.dataset.pageIndex), documentPageCount);
       return;
     }
-
     for (const candidate of pagesNode.children) {
       if (candidate.getBoundingClientRect().bottom >= centerY) {
         reportPage(Number(candidate.dataset.pageIndex), documentPageCount);
         return;
       }
     }
-  }, 80);
+  });
 }
 
 function registerTextWidthMeasurement() {
@@ -74,20 +76,36 @@ function reportPage(pageIndex, pageCount) {
 }
 
 function trimRenderedPages() {
-  while (pageObjectUrls.size > MAX_CACHED_PAGES) {
-    const oldest = pageObjectUrls.keys().next().value;
-    URL.revokeObjectURL(pageObjectUrls.get(oldest));
+  // Keep pages near the visible viewport. The old FIFO cache could evict the
+  // page being read, remove its image, and force a jarring re-render.
+  const viewportMiddle = window.scrollY + window.innerHeight / 2;
+  const byDistance = [...pageObjectUrls.keys()].sort((a, b) => {
+    const aEl = document.getElementById(`page-${a}`);
+    const bEl = document.getElementById(`page-${b}`);
+    const aY = aEl ? aEl.offsetTop + aEl.offsetHeight / 2 : viewportMiddle;
+    const bY = bEl ? bEl.offsetTop + bEl.offsetHeight / 2 : viewportMiddle;
+    return Math.abs(aY - viewportMiddle) - Math.abs(bY - viewportMiddle);
+  });
+  for (const oldest of byDistance.slice(MAX_CACHED_PAGES)) {
+    const url = pageObjectUrls.get(oldest);
+    if (url) URL.revokeObjectURL(url);
     pageObjectUrls.delete(oldest);
+    renderedPages.delete(oldest);
     const element = document.getElementById(`page-${oldest}`);
     if (element) {
       element.replaceChildren();
       element.dataset.rendered = 'false';
+      element.classList.remove('rendered');
     }
   }
 }
 
 function cleanupPreviousDocument() {
   window.clearTimeout(reportTimer);
+  if (pageSyncFrame) window.cancelAnimationFrame(pageSyncFrame);
+  pageSyncFrame = 0;
+  renderedPages.clear();
+  renderQueued = false;
   renderObserver?.disconnect();
   renderObserver = null;
   for (const url of pageObjectUrls.values()) URL.revokeObjectURL(url);
@@ -410,8 +428,23 @@ window.requestSharedPages = async (pageIndexes) => {
   }
 };
 
+function queueAdjacentRenders(centerIndex) {
+  if (renderQueued || !documentHandle) return;
+  renderQueued = true;
+  window.requestAnimationFrame(() => {
+    renderQueued = false;
+    for (let offset = 0; offset <= 3; offset += 1) {
+      for (const index of [centerIndex - offset, centerIndex + offset]) {
+        if (index < 0 || index >= documentPageCount || renderedPages.has(index)) continue;
+        renderPage(index, document.getElementById(`page-${index}`));
+      }
+    }
+  });
+}
+
 function renderPage(index, pageElement) {
-  if (pageObjectUrls.has(index) || !documentHandle) return;
+  if (!pageElement || renderedPages.has(index) || !documentHandle) return;
+  renderedPages.add(index);
   try {
     const svg = documentHandle.renderPageSvg(index);
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
@@ -420,17 +453,21 @@ function renderPage(index, pageElement) {
     pageElement.dataset.rendered = 'true';
     const image = document.createElement('img');
     image.alt = `문서 ${index + 1}페이지`;
-    image.loading = 'lazy';
-    image.src = objectUrl;
+    image.decoding = 'async';
+    image.fetchPriority = Math.abs(index - currentPage) <= 1 ? 'high' : 'low';
     image.addEventListener('load', () => {
+      pageElement.classList.add('rendered');
       ensureAnnotationCanvas(pageElement);
       resizeAnnotationCanvas(pageElement);
       redrawPage(index);
     }, { once: true });
+    image.src = objectUrl;
     pageElement.replaceChildren(image);
     ensureAnnotationCanvas(pageElement);
     trimRenderedPages();
+    queueAdjacentRenders(index);
   } catch (error) {
+    renderedPages.delete(index);
     pageElement.dataset.rendered = 'false';
     pageElement.textContent = `페이지 ${index + 1} 렌더링 실패: ${error?.message ?? error}`;
     pageElement.classList.add('error');
@@ -461,7 +498,7 @@ async function buildPagePlaceholders(pageCount) {
         renderPage(Number(entry.target.dataset.pageIndex), entry.target);
       }
     }
-  }, { rootMargin: '900px 0px' });
+  }, { rootMargin: '1400px 0px' });
 
   const pages = pagesNode.children;
   for (let index = 0; index < pages.length; index += 1) {
