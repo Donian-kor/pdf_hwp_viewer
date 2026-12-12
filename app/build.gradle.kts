@@ -33,8 +33,8 @@ android {
         applicationId = "kr.docuview.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.6.1"
+        versionCode = 9
+        versionName = "1.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
