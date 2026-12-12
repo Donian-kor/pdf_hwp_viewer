@@ -204,6 +204,11 @@ pdf_hwp_viewer/
 - `cd web && npm install && npm run build`
 - `./gradlew.bat test assembleDebug`
 - `./gradlew.bat app:connectedDebugAndroidTest` — Galaxy S24+, Galaxy Z 폴드3 실기기 통과
+- `./gradlew.bat assembleDebug assembleRelease`
+- **릴리스 빌드 실기기 검증 (Galaxy S24+)**: R8 난독화 + 리소스 축소가 적용된
+  `app-release.apk`(11.11 MB) 설치 후 직접 사용 확인 — HWP/HWPX 렌더링·페이지 동기화·
+  주석·공유, PDF 열람·줌·주석·마지막 페이지 복원, 전체화면·가로모드 툴바·북마크·
+  다크모드 모두 정상. `HwpJavascriptBridge`의 ProGuard keep 규칙이 실제로 유효함을 확인.
 
 ---
 
