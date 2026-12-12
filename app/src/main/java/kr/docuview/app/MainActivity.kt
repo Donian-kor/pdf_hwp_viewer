@@ -41,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -176,8 +175,7 @@ private fun DocumentViewerApp(
     val scope = rememberCoroutineScope()
 
     var activeDocument by remember { mutableStateOf<kr.docuview.app.data.DocumentEntity?>(null) }
-    var showBrowser by rememberSaveable { mutableStateOf(false) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var appTab by rememberSaveable { mutableStateOf(AppTab.Home) }
     var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
     val scanCache = remember(context) { DocumentScanCache(context.applicationContext) }
     var scannedFiles by remember { mutableStateOf(scanCache.loadFiles()) }
@@ -186,7 +184,6 @@ private fun DocumentViewerApp(
     var scanningFiles by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     // 뒤로 가기 및 앱 완전 종료 처리
     BackHandler {
@@ -197,13 +194,8 @@ private fun DocumentViewerApp(
             activeDocument != null -> {
                 activeDocument = null
             }
-            showSettings || selectedTab == 2 -> {
-                showSettings = false
-                selectedTab = 0
-            }
-            showBrowser || selectedTab == 1 -> {
-                showBrowser = false
-                selectedTab = 0
+            appTab != AppTab.Home -> {
+                appTab = AppTab.Home
             }
             else -> {
                 // 더 이상 뒤로 갈 화면이 없으면 최근 앱 목록에도 안 남게 완벽 종료
@@ -231,23 +223,17 @@ private fun DocumentViewerApp(
     }
 
     val openHome: () -> Unit = {
-        selectedTab = 0
-        showBrowser = false
-        showSettings = false
+        appTab = AppTab.Home
         activeDocument = null
     }
 
     val openBrowser: () -> Unit = {
-        selectedTab = 1
-        showBrowser = true
-        showSettings = false
+        appTab = AppTab.Browser
         activeDocument = null
     }
 
     val openSettingsScreen: () -> Unit = {
-        selectedTab = 2
-        showSettings = true
-        showBrowser = false
+        appTab = AppTab.Settings
         activeDocument = null
     }
 
@@ -294,8 +280,8 @@ private fun DocumentViewerApp(
         val showNavigation = activeDocument == null || !readerChromeHidden
         val activeNavIndex = when {
             activeDocument != null -> -1
-            showSettings || selectedTab == 2 -> 2
-            showBrowser || selectedTab == 1 -> 1
+            appTab == AppTab.Settings -> 2
+            appTab == AppTab.Browser -> 1
             else -> 0
         }
         val navItems = listOf(
@@ -353,7 +339,7 @@ private fun DocumentViewerApp(
                             fullscreenReading = settings.fullscreenReading,
                             onChromeHiddenChange = { hidden -> activity?.setReaderChromeHidden(hidden) },
                         )
-                    } else if (showSettings || selectedTab == 2) {
+                    } else if (appTab == AppTab.Settings) {
                         SettingsScreen(
                             onBack = { openHome() },
                             restoreLastPage = settings.restoreLastPage,
@@ -373,7 +359,7 @@ private fun DocumentViewerApp(
                             },
                             onPrivacyPolicyClick = { showPrivacyPolicy = true },
                         )
-                    } else if (showBrowser || selectedTab == 1) {
+                    } else if (appTab == AppTab.Browser) {
                         FileBrowserScreen(
                             importing = importing,
                             initialFiles = scannedFiles,
@@ -387,7 +373,6 @@ private fun DocumentViewerApp(
                                     errorMessage = null
                                     try {
                                         activeDocument = importer.import(Uri.fromFile(file))
-                                        showBrowser = false
                                     } catch (error: Exception) {
                                         errorMessage = error.message ?: "파일을 가져오지 못했습니다."
                                     } finally {
@@ -434,6 +419,9 @@ private fun DocumentViewerApp(
         }
     }
 }
+
+/** 하단 탭 중 현재 표시 화면인 것을 단일 값으로 나타낸다. */
+private enum class AppTab { Home, Browser, Settings }
 
 private data class AppNavItem(
     val label: String,
