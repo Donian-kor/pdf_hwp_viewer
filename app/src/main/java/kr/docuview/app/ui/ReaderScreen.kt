@@ -67,7 +67,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kr.docuview.app.data.AnnotationColor
 import kr.docuview.app.data.AnnotationStroke
 import kr.docuview.app.data.AnnotationTool
@@ -396,13 +395,14 @@ fun ReaderScreen(
                                 containerColor = MaterialTheme.colorScheme.primary,
                             ),
                             modifier = Modifier
-                                .height(if (denseUi) 24.dp else 26.dp)
-                                .defaultMinSize(minWidth = 68.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                .height(if (denseUi) 36.dp else 40.dp)
+                                .defaultMinSize(minWidth = 88.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                         ) {
                             Text(
                                 if (pageCount > 0) "${currentPage + 1} / $pageCount" else "페이지 확인 중",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, lineHeight = 8.sp),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 softWrap = false,
                             )
@@ -443,8 +443,12 @@ fun ReaderScreen(
                 PdfReaderView(
                     filePath = document.localPath,
                     initialPage = startPage,
-                    requestedPage = currentPage,
-                    onPageChanged = { page -> currentPage = page },
+                    requestedPage = requestedPage,
+                    onPageChanged = { page ->
+                        // Same rule as HWP: scroll reporting must not become a new
+                        // programmatic navigation request.
+                        currentPage = page
+                    },
                     onPageCount = { count -> pageCount = count },
                     modifier = Modifier.fillMaxSize(),
                     annotationsByPage = annotationsByPage,
